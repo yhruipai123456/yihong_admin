@@ -1,0 +1,99 @@
+services:
+  # 商品部工作台数据源（MySQL 8.0）
+  mysql:
+    image: mysql:8.0
+    container_name: fva-mysql
+    restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-time-zone=+08:00
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-CHANGE_ME_IN_PRODUCTION}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-product_dict_db}
+      MYSQL_USER: ${MYSQL_USER:-fva}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-CHANGE_ME_IN_PRODUCTION}
+      TZ: Asia/Shanghai
+    volumes:
+      - fva-mysql-data:/var/lib/mysql
+    ports:
+      - "13308:3306"
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      # 首次启动 MySQL 需要初始化数据文件，耗时可达 2 分钟，需给足宽限期
+      start_period: 180s
+    networks:
+      - fva-network
+
+  backend:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.backend
+    container_name: fva-backend
+    restart: unless-stopped
+    ports:
+      - "9090:9090"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    volumes:
+      - ./server/config.yaml:/app/config.yaml
+      - ./server/uploads:/app/uploads
+      - ./server/logs:/app/logs
+      - ./server/data:/app/data
+      - fva-db-data:/app/dbdata  # SQLite 数据目录持久化（named volume）
+    environment:
+      TZ: Asia/Shanghai
+      # 容器内关闭热重载，避免 uvicorn 父子进程重复初始化数据库
+      APP_RELOAD: "false"
+      # JWT 签名密钥必须通过环境变量设置，生产环境请替换为高强度随机值
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-CHANGE_ME_IN_PRODUCTION}
+      # 系统库仍用 SQLite，路径指向持久化的 named volume
+      DB_SYSTEM_ENGINE: sqlite
+      DB_SYSTEM_DATABASE: dbdata/fva.db
+      # 商品部工作台使用本 compose 中的 MySQL，凭据与 mysql 服务保持一致
+      DB_PRODUCT_DP_ENGINE: mysql
+      DB_PRODUCT_DP_HOST: mysql
+      DB_PRODUCT_DP_PORT: "3306"
+      DB_PRODUCT_DP_USER: ${MYSQL_USER:-fva}
+      DB_PRODUCT_DP_PASSWORD: ${MYSQL_PASSWORD:-CHANGE_ME_IN_PRODUCTION}
+      DB_PRODUCT_DP_DATABASE: ${MYSQL_DATABASE:-product_dict_db}
+      DB_PRODUCT_DP_CHARSET: utf8mb4
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - fva-network
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:9090/openapi.json', timeout=3)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.frontend
+    container_name: fva-frontend
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+    volumes:
+      # 挂载 nginx 配置：改代理配置无需重建镜像，重启容器即可生效
+      - ./docker/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    environment:
+      - TZ=Asia/Shanghai
+    networks:
+      - fva-network
+
+networks:
+  fva-network:
+    driver: bridge
+
+volumes:
+  fva-db-data:
+  fva-mysql-data:

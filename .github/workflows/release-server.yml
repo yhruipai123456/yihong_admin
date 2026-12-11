@@ -1,0 +1,116 @@
+name: Release Server
+
+on:
+  push:
+    paths:
+      - "server/**"
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+jobs:
+  release-server:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Get version info
+        id: version
+        run: |
+          FULL_VERSION=$(grep -oP 'version:\s*"\K[^"]+' server/config.yaml | head -1)
+          echo "full=$FULL_VERSION" >> $GITHUB_OUTPUT
+          echo "Full version: $FULL_VERSION"
+
+      - name: Create server archive
+        run: |
+          cd server
+          zip -r ../server-${{ steps.version.outputs.full }}.zip . \
+              -x "venv/*" \
+              -x "__pycache__/*" \
+              -x "*.pyc" \
+              -x ".pytest_cache/*" \
+              -x "logs/*" \
+              -x "uploads/*" \
+              -x "*.db" \
+              -x "*.db-shm" \
+              -x "*.db-wal"
+
+      - name: Check if release exists
+        id: check_release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          RELEASE_TAG="v${{ steps.version.outputs.full }}"
+          if gh release view "$RELEASE_TAG" > /dev/null 2>&1; then
+            echo "exists=true" >> $GITHUB_OUTPUT
+            # 获取现有的 dist 包版本
+            DIST_ASSET=$(gh release view "$RELEASE_TAG" --json assets -q '.assets[].name' | grep '^dist-' | head -1 || echo "")
+            echo "dist_asset=$DIST_ASSET" >> $GITHUB_OUTPUT
+            # 检查是否有 ip2region 文件
+            IP2REGION_ASSET=$(gh release view "$RELEASE_TAG" --json assets -q '.assets[].name' | grep '^ip2region_v4' | head -1 || echo "")
+            echo "ip2region_asset=$IP2REGION_ASSET" >> $GITHUB_OUTPUT
+          else
+            echo "exists=false" >> $GITHUB_OUTPUT
+            echo "dist_asset=" >> $GITHUB_OUTPUT
+            echo "ip2region_asset=" >> $GITHUB_OUTPUT
+          fi
+          echo "tag=$RELEASE_TAG" >> $GITHUB_OUTPUT
+
+      - name: Delete old server asset if exists
+        if: steps.check_release.outputs.exists == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view ${{ steps.check_release.outputs.tag }} --json assets -q '.assets[].name' | grep '^server-' | while read asset; do
+            echo "Deleting old asset: $asset"
+            gh release delete-asset ${{ steps.check_release.outputs.tag }} "$asset" -y || true
+          done
+
+      - name: Create or Update Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          RELEASE_TAG="${{ steps.check_release.outputs.tag }}"
+          SERVER_FILE="server-${{ steps.version.outputs.full }}.zip"
+          DIST_FILE="${{ steps.check_release.outputs.dist_asset }}"
+          IP2REGION_FILE="${{ steps.check_release.outputs.ip2region_asset }}"
+
+          # 构建下载链接
+          SERVER_LINK="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/${SERVER_FILE}"
+          SERVER_ROW="| 后端 | [${SERVER_FILE}](${SERVER_LINK}) | FastAPI + Tortoise-ORM 服务端 |"
+
+          if [ -n "$DIST_FILE" ]; then
+            DIST_LINK="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/${DIST_FILE}"
+            DIST_ROW="| 前端 | [${DIST_FILE}](${DIST_LINK}) | Vue 3 + Element Plus 构建产物 |"
+          else
+            DIST_ROW="| 前端 | 暂无 | 等待前端发布 |"
+          fi
+
+          if [ -n "$IP2REGION_FILE" ]; then
+            IP2REGION_LINK="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/${IP2REGION_FILE}"
+            IP2REGION_ROW="| IP数据库 | [${IP2REGION_FILE}](${IP2REGION_LINK}) | ip2region 离线IP地址定位库 |"
+          else
+            IP2REGION_ROW=""
+          fi
+
+          RELEASE_BODY=$(cat .github/RELEASE_TEMPLATE.md)
+          RELEASE_BODY="${RELEASE_BODY//\{\{RELEASE_TAG\}\}/$RELEASE_TAG}"
+          RELEASE_BODY="${RELEASE_BODY//\{\{DIST_ROW\}\}/$DIST_ROW}"
+          RELEASE_BODY="${RELEASE_BODY//\{\{SERVER_ROW\}\}/$SERVER_ROW}"
+          RELEASE_BODY="${RELEASE_BODY//\{\{IP2REGION_ROW\}\}/$IP2REGION_ROW}"
+
+          if [ "${{ steps.check_release.outputs.exists }}" == "true" ]; then
+            gh release upload "$RELEASE_TAG" "$SERVER_FILE" --clobber
+            gh release edit "$RELEASE_TAG" --notes "$RELEASE_BODY"
+            echo "Updated release $RELEASE_TAG"
+          else
+            gh release create "$RELEASE_TAG" \
+              --title "Release $RELEASE_TAG" \
+              --notes "$RELEASE_BODY" \
+              "$SERVER_FILE"
+            echo "Created new release $RELEASE_TAG"
+          fi

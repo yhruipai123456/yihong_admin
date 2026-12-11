@@ -1,0 +1,51 @@
+# ============================================================
+# 后端 Dockerfile（多阶段构建）
+# 阶段一 builder：编译/安装依赖；阶段二 runtime：只保留运行所需内容
+# 数据库驱动使用 aiomysql（纯 Python），无需在镜像里安装 MySQL 客户端库
+# ============================================================
+
+FROM python:3.11-slim AS builder
+
+ENV TZ=Asia/Shanghai \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
+WORKDIR /build
+
+# pip 使用国内镜像源，避免外网超时
+RUN pip config set global.index-url https://mirrors.cloud.tencent.com/pypi/simple/ && \
+    pip config set global.trusted-host mirrors.cloud.tencent.com
+
+# 创建独立虚拟环境，运行阶段整体拷走，避免污染系统 Python
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+
+# 先只复制依赖文件，利用 Docker 层缓存：requirements 不变时不重装依赖
+COPY server/requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# ============================================================
+
+FROM python:3.11-slim AS runtime
+
+ENV TZ=Asia/Shanghai \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PATH="/opt/venv/bin:$PATH"
+
+WORKDIR /app
+
+# 从构建阶段拷贝已经装好依赖的虚拟环境
+COPY --from=builder /opt/venv /opt/venv
+
+# 拷贝后端源码（.dockerignore 已排除 __pycache__ / *.db / logs 等）
+COPY server/ .
+
+# 预创建运行时目录。
+# 注意：这里保持 root 运行——Windows 宿主机 bind mount 进来的目录在容器内
+# 通常归 root 所有，切换到非 root 用户会导致 logs/uploads 无法写入。
+RUN mkdir -p logs uploads data dbdata
+
+EXPOSE 9090
+
+CMD ["python", "main.py"]
