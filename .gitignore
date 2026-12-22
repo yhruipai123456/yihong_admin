@@ -60,3 +60,12 @@ logs/
 # 临时文件
 *.tmp
 *.temp
+
+# 本地产物与大文件（勿提交）
+output/
+.sheet-materials/
+yihong_admin_deploy.tar.gz
+
+# 钉钉原始数据（含员工个人信息，勿提交）
+scripts/dingtalk_attendance.json
+scripts/dingtalk_user_list.json

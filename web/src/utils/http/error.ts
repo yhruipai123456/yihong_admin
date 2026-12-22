@@ -2,6 +2,50 @@ import { AxiosError } from 'axios'
 import { ApiStatus } from './status'
 import { $t } from '@/locales'
 
+const FIELD_LABELS: Record<string, string> = {
+  min_work_minutes: '规定工时',
+  work_start: '上班时间',
+  work_end: '下班时间',
+  break_start: '午休开始',
+  break_end: '午休结束',
+  user_id: '用户',
+  user_name: '姓名',
+  schedule_date: '排班日期',
+  title: '标题',
+  name: '名称',
+  code: '编码',
+  status: '状态'
+}
+
+/** 把服务端常见的英文数据校验错误转换为中文提示 */
+export function localizeServerMessage(message?: string): string {
+  const text = String(message || '').trim()
+  if (!text) return ''
+
+  const nonNullableMatch = text.match(
+    /^([a-zA-Z0-9_]+) is non nullable field, but null was passed$/i
+  )
+  if (nonNullableMatch) {
+    return `${FIELD_LABELS[nonNullableMatch[1]] || '必填字段'}不能为空`
+  }
+
+  const missingDefaultMatch = text.match(/^Field '([^']+)' doesn't have a default value$/i)
+  if (missingDefaultMatch) {
+    return `${FIELD_LABELS[missingDefaultMatch[1]] || '必填字段'}不能为空`
+  }
+
+  if (/duplicate entry .* for key/i.test(text)) {
+    return '数据已存在，请勿重复提交'
+  }
+
+  const columnNullMatch = text.match(/Column '([^']+)' cannot be null/i)
+  if (columnNullMatch) {
+    return `${FIELD_LABELS[columnNullMatch[1]] || '必填字段'}不能为空`
+  }
+
+  return text
+}
+
 // 错误响应接口
 export interface ErrorResponse {
   code: number
@@ -93,7 +137,7 @@ export function handleError(error: AxiosError<ErrorResponse>): never {
   }
 
   const statusCode = error.response?.status
-  const errorMessage = error.response?.data?.msg || error.message
+  const errorMessage = localizeServerMessage(error.response?.data?.msg) || error.message
   const requestConfig = error.config
 
   // 处理网络错误

@@ -134,20 +134,28 @@ logger.level("ERROR", color="<red>")  # ERROR 级别为红色
 # `{'host': ...}` 当作格式化占位符解析，抛出 KeyError: "'host'"，
 # 导致「记录日志」这一步本身崩溃，进而掩盖真正的异常、中断启动流程。
 #
-# 处理：拦截 logger._log，当调用是 f-string 单参数（无 args/kwargs）且
+# 处理：拦截 logger._log，当调用是 f-string 单参数（无位置格式化参数）且
 # message 含 `{` 时，把花括号转义成 `{{` / `}}`，让 loguru 原样输出。
+# kwargs 中 loguru 的保留控制参数（exc_info/exception/opt/depth/colorize）
+# 不属于格式化占位符参数，带这些参数时同样需要转义，否则：
+#   logger.error(f"失败: {error_msg}", exc_info=True)
+# 会因 kwargs 非空而跳过转义，再次触发 KeyError 并掩盖真正的异常。
 # 正常的参数化写法 logger.info("xxx {}", value) 不受影响。
 # ---------------------------------------------------------------------------
 _original_log = logger._log
 
+# loguru 内部 _log 使用的保留关键字，不参与 message.format 的占位符填充
+_LOGURU_RESERVED_KWARGS = {"exc_info", "exception", "opt", "depth", "colorize"}
+
 
 def _safe_log(level, from_decorator, options, message, args, kwargs):
+    # 注意：不能用 from_decorator 作为条件。logger.error() 等直接调用时
+    # from_decorator=False，若据此跳过，带 f-string 花括号的日志仍会崩溃。
     if (
-        from_decorator
-        and isinstance(message, str)
+        isinstance(message, str)
         and not args
-        and not kwargs
         and "{" in message
+        and not (set(kwargs) - _LOGURU_RESERVED_KWARGS)
     ):
         message = message.replace("{", "{{").replace("}", "}}")
     return _original_log(level, from_decorator, options, message, args, kwargs)

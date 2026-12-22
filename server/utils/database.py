@@ -94,6 +94,10 @@ def _build_db_apps() -> Dict[str, Dict[str, Any]]:
             "models": ["modules.workspace_product_dp.model"],
             "default_connection": "product_dp",
         },
+        "hr_dp": {
+            "models": ["modules.workspace_hr_dp.model"],
+            "default_connection": "product_dp",
+        },
     }
 
 

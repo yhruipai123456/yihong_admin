@@ -6,12 +6,57 @@
 # @Software : PyCharm
 # @Comment : 本程序
 from datetime import datetime
+import re
 from typing import Any, Dict, Optional
 
 from fastapi import status
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
+
+
+FIELD_LABELS = {
+    "min_work_minutes": "规定工时",
+    "work_start": "上班时间",
+    "work_end": "下班时间",
+    "break_start": "午休开始",
+    "break_end": "午休结束",
+    "user_id": "用户",
+    "user_name": "姓名",
+    "schedule_date": "排班日期",
+    "title": "标题",
+    "name": "名称",
+    "code": "编码",
+    "status": "状态",
+}
+
+
+def localize_message(msg: Any) -> str:
+    """把常见的英文数据校验异常转换为中文提示。"""
+    message = str(msg)
+    non_nullable = re.match(
+        r"^([a-zA-Z0-9_]+) is non nullable field, but null was passed$", message
+    )
+    if non_nullable:
+        field = non_nullable.group(1)
+        return f"{FIELD_LABELS.get(field, '必填字段')}不能为空"
+
+    missing_default = re.match(
+        r"^Field '([^']+)' doesn't have a default value$", message
+    )
+    if missing_default:
+        field = missing_default.group(1)
+        return f"{FIELD_LABELS.get(field, '必填字段')}不能为空"
+
+    if re.search(r"duplicate entry .* for key", message, re.IGNORECASE):
+        return "数据已存在，请勿重复提交"
+
+    column_null = re.search(r"Column '([^']+)' cannot be null", message, re.IGNORECASE)
+    if column_null:
+        field = column_null.group(1)
+        return f"{FIELD_LABELS.get(field, '必填字段')}不能为空"
+
+    return message
 
 
 class HttpStatusConstant:
@@ -120,7 +165,7 @@ class ResponseUtil:
         """
         result = {
             "code": code,
-            "msg": msg,
+            "msg": localize_message(msg),
             "success": success,
             "time": datetime.now().isoformat(),  # 添加时间戳
         }

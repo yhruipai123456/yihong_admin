@@ -18,6 +18,7 @@ from modules.server_info.router import serverAPI
 from modules.tenant.router import tenantAPI
 from modules.user.router import userAPI
 from modules.workspace_product_dp.router import workspaceProductDpAPI
+from modules.workspace_hr_dp.router import workspaceHrDpAPI
 
 api_list = [
     {"api": authAPI, "tags": ["用户认证"]},
@@ -39,6 +40,7 @@ api_list = [
     {"api": docAPI, "tags": ["API文档"]},
     {"api": dictionaryAPI, "tags": ["数据字典"]},
     {"api": workspaceProductDpAPI, "tags": ["商品部工作台"]},
+    {"api": workspaceHrDpAPI, "tags": ["人力行政部工作台"]},
 ]
 
 

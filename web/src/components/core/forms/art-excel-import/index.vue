@@ -20,19 +20,27 @@
 
   defineOptions({ name: 'ArtExcelImport' })
 
+  type ExcelWorkbook = ReturnType<typeof XLSX.read>
+
+  const props = withDefaults(
+    defineProps<{
+      rawWorkbook?: boolean
+    }>(),
+    {
+      rawWorkbook: false
+    }
+  )
+
   // Excel 导入工具函数
-  async function importExcel(file: File): Promise<Array<Record<string, unknown>>> {
+  async function readWorkbook(file: File): Promise<ExcelWorkbook> {
     return new Promise((resolve, reject) => {
       const reader = new FileReader()
 
       reader.onload = (e) => {
         try {
           const data = e.target?.result
-          const workbook = XLSX.read(data, { type: 'array' })
-          const firstSheetName = workbook.SheetNames[0]
-          const worksheet = workbook.Sheets[firstSheetName]
-          const results = XLSX.utils.sheet_to_json(worksheet)
-          resolve(results as Array<Record<string, unknown>>)
+          const workbook = XLSX.read(data, { type: 'array', cellDates: true })
+          resolve(workbook)
         } catch (error) {
           reject(error)
         }
@@ -46,6 +54,7 @@
   // 定义 emits
   const emit = defineEmits<{
     'import-success': [data: Array<Record<string, unknown>>]
+    'workbook-success': [payload: { workbook: ExcelWorkbook; fileName: string }]
     'import-error': [error: Error]
   }>()
 
@@ -53,8 +62,17 @@
   const handleFileChange = async (uploadFile: UploadFile) => {
     try {
       if (!uploadFile.raw) return
-      const results = await importExcel(uploadFile.raw)
-      emit('import-success', results)
+      const workbook = await readWorkbook(uploadFile.raw)
+      if (props.rawWorkbook) {
+        emit('workbook-success', {
+          workbook,
+          fileName: uploadFile.name || uploadFile.raw.name
+        })
+      } else {
+        const firstSheetName = workbook.SheetNames[0]
+        const results = XLSX.utils.sheet_to_json(workbook.Sheets[firstSheetName])
+        emit('import-success', results as Array<Record<string, unknown>>)
+      }
     } catch (error) {
       emit('import-error', error as Error)
     }
