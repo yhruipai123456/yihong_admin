@@ -77,7 +77,7 @@ def _build_db_apps() -> Dict[str, Dict[str, Any]]:
         "system": {
             "models": [
                 "modules.config.model",
-                "modules.department.model",
+                "modules.department.model", 
                 "modules.dictionary.model",
                 "modules.dictionary.item_model",
                 "modules.file.model",
