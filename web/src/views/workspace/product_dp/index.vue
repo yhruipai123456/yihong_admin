@@ -159,7 +159,9 @@
               </div>
               <div class="search-form">
                 <div v-for="field in searchFields" :key="field.key" class="search-item">
-                  <span v-if="field.type !== 'daterange'" class="search-label">{{ field.label }}</span>
+                  <span v-if="field.type !== 'daterange'" class="search-label">{{
+                    field.label
+                  }}</span>
                   <ElSelect
                     v-if="field.type === 'select'"
                     v-model="searchForm[field.key]"
@@ -205,40 +207,48 @@
             <!-- 表格卡片 -->
             <ElCard
               class="art-table-card"
-              :class="{ 'report-table-card': isReportTab, 'sku-table-card': activeTab === 'baobiaoXkKx' }"
+              :class="{
+                'report-table-card': isReportTab,
+                'sku-table-card': activeTab === 'baobiaoXkKx'
+              }"
               shadow="never"
             >
               <ArtTableHeader :loading="loading" v-model:columns="columnChecks" @refresh="loadList">
                 <template #left>
                   <div v-if="isReportTab" class="table-summary">
                     <strong>{{ list.length }} 条数据</strong>
-                    <span v-if="activeTab === 'baobiaoXkKx'">关键列已固定，可横向滚动查看全部指标</span>
+                    <span v-if="activeTab === 'baobiaoXkKx'"
+                      >关键列已固定，可横向滚动查看全部指标</span
+                    >
+                    <span v-else-if="activeTab === 'baobiaoBySPU'"
+                      >按 SPU 与渠道汇总，仅展示有目标的数据（销售数量＝实发-实退）</span
+                    >
                     <span v-else-if="hasTotalRow">明细与总计采用相同统计口径</span>
                     <span v-else>数据按渠道汇总展示</span>
                   </div>
                   <template v-else>
-                <ElButton
-                  v-auth="'product-dp:btn:add'"
-                  type="primary"
-                  size="small"
-                  :icon="Plus"
-                  @click="handleAdd"
-                >
-                  新增
-                </ElButton>
-                <ElButton
-                  v-auth="'product-dp:btn:delete'"
-                  type="danger"
-                  size="small"
-                  :icon="Delete"
-                  :disabled="!selectedRows.length"
-                  @click="handleBatchDelete"
-                >
-                  批量删除
-                </ElButton>
-              </template>
-            </template>
-          </ArtTableHeader>
+                    <ElButton
+                      v-auth="'product-dp:btn:add'"
+                      type="primary"
+                      size="small"
+                      :icon="Plus"
+                      @click="handleAdd"
+                    >
+                      新增
+                    </ElButton>
+                    <ElButton
+                      v-auth="'product-dp:btn:delete'"
+                      type="danger"
+                      size="small"
+                      :icon="Delete"
+                      :disabled="!selectedRows.length"
+                      @click="handleBatchDelete"
+                    >
+                      批量删除
+                    </ElButton>
+                  </template>
+                </template>
+              </ArtTableHeader>
 
               <ArtTable
                 :data="pagedList"
@@ -337,6 +347,7 @@
   import { usePermission } from '@/composables/usePermission'
   import { useSettingStore } from '@/store/modules/setting'
   import type {
+    BaobiaoBySPUParams,
     BaobiaoXkKxParams,
     BaobiaoXlChurukuParams,
     BaobiaoXlQudaoMubiaoParams,
@@ -344,6 +355,7 @@
   } from '@/api/workspace-product-dp'
   import type { ColumnOption } from '@/types/component'
   import {
+    fetchBaobiaoBySPU,
     fetchBaobiaoXkKx,
     fetchBaobiaoXlChuruku,
     fetchBaobiaoXlQudaoMubiao,
@@ -382,7 +394,14 @@
   }
 
   const SHANGPIN_FIELDS: FieldConfig[] = [
-    { key: 'shangpin_bianma', label: '商品编码', inTable: true, inSearch: true, inForm: true, required: true },
+    {
+      key: 'shangpin_bianma',
+      label: '商品编码',
+      inTable: true,
+      inSearch: true,
+      inForm: true,
+      required: true
+    },
     { key: 'kuanshi_bianma', label: '款式编码', inTable: true, inSearch: true, inForm: true },
     { key: 'yanse', label: '颜色', inTable: true, inSearch: true, inForm: true },
     { key: 'xiaoshou_shuxing', label: '销售属性', inTable: true, inForm: true },
@@ -394,14 +413,34 @@
   ]
 
   const DIANPU_FIELDS: FieldConfig[] = [
-    { key: 'dianpu_mingcheng', label: '店铺名称', inTable: true, inSearch: true, inForm: true, required: true },
+    {
+      key: 'dianpu_mingcheng',
+      label: '店铺名称',
+      inTable: true,
+      inSearch: true,
+      inForm: true,
+      required: true
+    },
     { key: 'qudao', label: '渠道', inTable: true, inSearch: true, inForm: true },
     { key: 'bc_duan', label: 'B/C端', inTable: true, inSearch: true, inForm: true },
-    { key: 'xianshang_xianxia_leixing', label: '线上线下类型', inTable: true, inSearch: true, inForm: true }
+    {
+      key: 'xianshang_xianxia_leixing',
+      label: '线上线下类型',
+      inTable: true,
+      inSearch: true,
+      inForm: true
+    }
   ]
 
   const MUBIAO_FIELDS: FieldConfig[] = [
-    { key: 'shangpin_bianma', label: '商品编码', inTable: true, inSearch: true, inForm: true, required: true },
+    {
+      key: 'shangpin_bianma',
+      label: '商品编码',
+      inTable: true,
+      inSearch: true,
+      inForm: true,
+      required: true
+    },
     { key: 'yuefen', label: '月份', type: 'number', inTable: true, inSearch: true, inForm: true },
     { key: 'qudao', label: '渠道', inTable: true, inSearch: true, inForm: true },
     { key: 'mubiao', label: '目标', type: 'number', inTable: true, inForm: true },
@@ -492,6 +531,32 @@
     { key: 'kucun_chengben', label: '库存成本', inTable: true }
   ]
 
+  // SPU 维度报表：按 SPU + 渠道汇总目标与销售数量（实发-实退）；无总计行
+  const QUDAO_OPTIONS = [
+    { label: '新媒体', value: '新媒体' },
+    { label: '天猫', value: '天猫' },
+    { label: '拼多多', value: '拼多多' },
+    { label: '京东', value: '京东' },
+    { label: 'TK', value: 'TK' },
+    { label: 'B端', value: 'B端' }
+  ]
+  const BAOBIAO_BY_SPU_FIELDS: FieldConfig[] = [
+    { key: 'dateRange', label: '查询日期', type: 'daterange', inSearch: true },
+    { key: 'spu', label: 'SPU', inTable: true, fixed: 'left' },
+    {
+      key: 'qudao',
+      label: '渠道',
+      type: 'select',
+      options: QUDAO_OPTIONS,
+      inSearch: true,
+      inTable: true,
+      fixed: 'left'
+    },
+    { key: 'mubiao', label: '目标', inTable: true },
+    { key: 'xiaoshou_shuliang', label: '销售数量', inTable: true },
+    { key: 'wanchenglv', label: '完成率', type: 'percent', inTable: true }
+  ]
+
   const tabs = [
     { name: 'shangpin', label: '商品信息', fields: SHANGPIN_FIELDS },
     { name: 'dianpu', label: '店铺信息', fields: DIANPU_FIELDS },
@@ -511,6 +576,11 @@
       name: 'baobiaoXkKx',
       label: '新款明细报表',
       fields: BAOBIAO_XK_KX_FIELDS
+    },
+    {
+      name: 'baobiaoBySPU',
+      label: 'SPU-目标销售报表',
+      fields: BAOBIAO_BY_SPU_FIELDS
     }
   ]
 
@@ -519,7 +589,13 @@
     {
       index: 'group-report',
       title: '报表',
-      names: ['baobiaoXlXssx', 'baobiaoXlQudaoMubiao', 'baobiaoXlChuruku', 'baobiaoXkKx']
+      names: [
+        'baobiaoXlXssx',
+        'baobiaoXlQudaoMubiao',
+        'baobiaoXlChuruku',
+        'baobiaoXkKx',
+        'baobiaoBySPU'
+      ]
     },
     {
       index: 'group-basic',
@@ -534,7 +610,8 @@
     baobiaoXlXssx: '按销售属性汇总实发、实退与净实销，观察销售结构和退货水平。',
     baobiaoXlQudaoMubiao: '对比各渠道热销及主推目标与实际，兼顾清仓和新款销售表现。',
     baobiaoXlChuruku: '结合期初、期末库存快照与区间出入库数据，分析库存变化和销售贡献。',
-    baobiaoXkKx: '按 SKU 汇总采购、库存、渠道实销和完成率，聚焦新款经营细节。'
+    baobiaoXkKx: '按 SKU 汇总采购、库存、渠道实销和完成率，聚焦新款经营细节。',
+    baobiaoBySPU: '按 SPU 与渠道汇总目标与销售数量（实发-实退），目标取起始月。'
   }
   const basicDescriptions: Record<string, string> = {
     shangpin: '维护商品编码、款式与销售属性等基础档案。',
@@ -546,29 +623,35 @@
   )
   const reportPeriodText = computed(() => {
     const range = searchForm.dateRange
-    return Array.isArray(range) && range.length === 2 ? `${range[0]} 至 ${range[1]}` : '尚未选择统计周期'
+    return Array.isArray(range) && range.length === 2
+      ? `${range[0]} 至 ${range[1]}`
+      : '尚未选择统计周期'
   })
   const hasTotalRow = computed(() => list.value.some((row) => row.__isTotal))
 
-  // 四个报表都是只读视图，共用日期筛选、无分页、无操作列的行为
+  // 五个报表都是只读视图，共用日期筛选、无操作列的行为
   const REPORT_TABS = [
     'baobiaoXlXssx',
     'baobiaoXlQudaoMubiao',
     'baobiaoXlChuruku',
-    'baobiaoXkKx'
+    'baobiaoXkKx',
+    'baobiaoBySPU'
   ]
   const isReportTab = computed(() => REPORT_TABS.includes(activeTab.value))
   const isDashboardTab = computed(() => activeTab.value === 'dashboard')
   const tableRowKey = computed(() => {
     if (activeTab.value === 'baobiaoXlQudaoMubiao') return 'qudao'
     if (activeTab.value === 'baobiaoXkKx') return 'shangpin_bianma'
+    if (activeTab.value === 'baobiaoBySPU') return '__rowKey'
     if (activeTab.value === 'baobiaoXlXssx') return 'xiaoshou_shuxing'
     if (activeTab.value === 'baobiaoXlChuruku') return 'xiaoshou_shuxing'
     return 'id'
   })
 
-  // 新款明细报表接口一次性返回全部 SKU，前端本地切片分页
-  const isLocalPagedReport = computed(() => activeTab.value === 'baobiaoXkKx')
+  // 新款明细与 SPU 报表接口一次性返回全部明细，前端本地切片分页
+  const isLocalPagedReport = computed(
+    () => activeTab.value === 'baobiaoXkKx' || activeTab.value === 'baobiaoBySPU'
+  )
   const needPagination = computed(() => !isReportTab.value || isLocalPagedReport.value)
   const pagedList = computed(() => {
     if (!isLocalPagedReport.value) return list.value
@@ -616,10 +699,42 @@
 
   const dashboardDateRange = ref<string[]>(getDefaultDateRange())
   const dashboardCards = ref<DashboardCard[]>([
-    { key: 'sales', title: '实发-实退总量', value: 0, suffix: '件', helper: '统计周期内各销售属性净实发合计', badge: '净实销', kind: 'number' },
-    { key: 'stock', title: '期末库存', value: 0, suffix: '件', helper: '截至结束日期最近一天的库存快照', badge: '时点库存', kind: 'number' },
-    { key: 'hot', title: '热销完成率', value: 0, suffix: '%', helper: '热销实际 0 / 热销目标 0', badge: '实际 / 目标', kind: 'rate' },
-    { key: 'main', title: '主推完成率', value: 0, suffix: '%', helper: '主推实销 0 / 主推目标 0', badge: '实销 / 目标', kind: 'rate' }
+    {
+      key: 'sales',
+      title: '实发-实退总量',
+      value: 0,
+      suffix: '件',
+      helper: '统计周期内各销售属性净实发合计',
+      badge: '净实销',
+      kind: 'number'
+    },
+    {
+      key: 'stock',
+      title: '期末库存',
+      value: 0,
+      suffix: '件',
+      helper: '截至结束日期最近一天的库存快照',
+      badge: '时点库存',
+      kind: 'number'
+    },
+    {
+      key: 'hot',
+      title: '热销完成率',
+      value: 0,
+      suffix: '%',
+      helper: '热销实际 0 / 热销目标 0',
+      badge: '实际 / 目标',
+      kind: 'rate'
+    },
+    {
+      key: 'main',
+      title: '主推完成率',
+      value: 0,
+      suffix: '%',
+      helper: '主推实销 0 / 主推目标 0',
+      badge: '实销 / 目标',
+      kind: 'rate'
+    }
   ])
   const dashboardPeriodText = computed(() =>
     dashboardDateRange.value.length === 2
@@ -667,9 +782,7 @@
     return Number.isFinite(n) ? n : 0
   }
 
-  const currentFields = computed(
-    () => tabs.find((t) => t.name === activeTab.value)?.fields || []
-  )
+  const currentFields = computed(() => tabs.find((t) => t.name === activeTab.value)?.fields || [])
   const searchFields = computed(() => currentFields.value.filter((f) => f.inSearch))
   const formFields = computed(() => currentFields.value.filter((f) => f.inForm))
   const tableFields = computed(() => currentFields.value.filter((f) => f.inTable))
@@ -678,6 +791,7 @@
     'dateRange',
     'xiaoshou_shuxing',
     'qudao',
+    'spu',
     'duiying_kuanhao',
     'duiying_banhao',
     'shangpin_bianma'
@@ -687,10 +801,13 @@
     'qimo_shuliang',
     'resao_wanchenglv',
     'zhutui_wanchenglv',
-    'zong_shixiao_shuliang'
+    'wanchenglv',
+    'zong_shixiao_shuliang',
+    'xiaoshou_shuliang'
   ])
   const isNumericColumn = (field: FieldConfig) =>
-    field.type === 'number' || field.type === 'percent' ||
+    field.type === 'number' ||
+    field.type === 'percent' ||
     (isReportTab.value && !reportDimensionFields.has(field.key))
   const formatQuantity = (value: any, key = '') => {
     if (value === null || value === undefined || value === '') return '--'
@@ -783,8 +900,10 @@
         }
         if (hasPermission('product-dp:btn:delete')) {
           buttons.push(
-            h(ElButton, { type: 'danger', size: 'small', onClick: () => handleDelete(row) }, () =>
-              '删除'
+            h(
+              ElButton,
+              { type: 'danger', size: 'small', onClick: () => handleDelete(row) },
+              () => '删除'
             )
           )
         }
@@ -806,13 +925,18 @@
   }
 
   const buildParams = () => {
-    // 报表接口只接受 start_date / end_date，与列表分页参数不同
+    // 报表接口只接受 start_date / end_date（SPU 报表额外接受 qudao），与列表分页参数不同
     if (isReportTab.value) {
+      const params: Record<string, any> = {}
       const range = searchForm.dateRange
       if (Array.isArray(range) && range.length === 2) {
-        return { start_date: range[0], end_date: range[1] }
+        params.start_date = range[0]
+        params.end_date = range[1]
       }
-      return {}
+      if (activeTab.value === 'baobiaoBySPU' && searchForm.qudao) {
+        params.qudao = searchForm.qudao
+      }
+      return params
     }
     const params: Record<string, any> = {
       page: pagination.current,
@@ -835,10 +959,20 @@
     try {
       const params = buildParams()
       if (isReportTab.value) {
-        if (activeTab.value === 'baobiaoXlQudaoMubiao') {
-          const response = await fetchBaobiaoXlQudaoMubiao(
-            params as BaobiaoXlQudaoMubiaoParams
-          )
+        if (activeTab.value === 'baobiaoBySPU') {
+          const response = await fetchBaobiaoBySPU(params as BaobiaoBySPUParams)
+          if (response?.success && response.data) {
+            // 仅展示有目标（mubiao > 0）的 SPU + 渠道行，附加唯一行键并本地切片分页
+            list.value = (response.data.items || [])
+              .filter((row: any) => Number(row.mubiao) > 0)
+              .map((row: any) => ({
+                ...row,
+                __rowKey: `${row.spu}__${row.qudao}`
+              }))
+            pagination.total = list.value.length
+          }
+        } else if (activeTab.value === 'baobiaoXlQudaoMubiao') {
+          const response = await fetchBaobiaoXlQudaoMubiao(params as BaobiaoXlQudaoMubiaoParams)
           if (response?.success && response.data) {
             // 该报表无总计行，直接渲染 6 个渠道明细
             list.value = response.data.items || []
@@ -897,6 +1031,7 @@
       return
     }
     if (REPORT_TABS.includes(name)) searchForm.dateRange = getDefaultDateRange()
+    if (name === 'baobiaoBySPU') searchForm.qudao = '天猫'
     columnChecks.value = buildColumns()
     loadList()
   }
@@ -920,6 +1055,7 @@
   const handleReset = () => {
     resetSearch()
     if (isReportTab.value) searchForm.dateRange = getDefaultDateRange()
+    if (activeTab.value === 'baobiaoBySPU') searchForm.qudao = '天猫'
     loadList()
   }
 
@@ -1020,7 +1156,9 @@
   const handleBatchDelete = async () => {
     const ids = selectedRows.value.map((row) => row.id)
     if (!ids.length) return
-    await ElMessageBox.confirm(`确定要删除选中的 ${ids.length} 条记录吗？`, '提示', { type: 'warning' })
+    await ElMessageBox.confirm(`确定要删除选中的 ${ids.length} 条记录吗？`, '提示', {
+      type: 'warning'
+    })
     let response
     if (activeTab.value === 'shangpin') response = await fetchDeleteShangpinList(ids)
     else if (activeTab.value === 'dianpu') response = await fetchDeleteDianpuList(ids)
@@ -1076,10 +1214,32 @@
         splitLine: { lineStyle: { color: theme.splitLineColor, type: 'dashed' } }
       },
       series: [
-        { name: '热销目标', type: 'bar', barMaxWidth: 16, data: items.map((it) => numberValue(it.resao_mubiao)) },
-        { name: '热销实际', type: 'bar', barMaxWidth: 16, itemStyle: { borderRadius: [3, 3, 0, 0] }, data: items.map((it) => numberValue(it.resao_shiji)) },
-        { name: '主推目标', type: 'bar', barMaxWidth: 16, data: items.map((it) => numberValue(it.zhutui_mubiao)) },
-        { name: '主推实销', type: 'bar', barMaxWidth: 16, itemStyle: { borderRadius: [3, 3, 0, 0] }, data: items.map((it) => numberValue(it.zhutui_shixiao)) }
+        {
+          name: '热销目标',
+          type: 'bar',
+          barMaxWidth: 16,
+          data: items.map((it) => numberValue(it.resao_mubiao))
+        },
+        {
+          name: '热销实际',
+          type: 'bar',
+          barMaxWidth: 16,
+          itemStyle: { borderRadius: [3, 3, 0, 0] },
+          data: items.map((it) => numberValue(it.resao_shiji))
+        },
+        {
+          name: '主推目标',
+          type: 'bar',
+          barMaxWidth: 16,
+          data: items.map((it) => numberValue(it.zhutui_mubiao))
+        },
+        {
+          name: '主推实销',
+          type: 'bar',
+          barMaxWidth: 16,
+          itemStyle: { borderRadius: [3, 3, 0, 0] },
+          data: items.map((it) => numberValue(it.zhutui_shixiao))
+        }
       ]
     })
   }
@@ -1134,8 +1294,20 @@
         axisLabel: axisLabel(theme.textColor)
       },
       series: [
-        { name: '热销实际', type: 'bar', stack: 'sales', barWidth: 14, data: rows.map((it) => it.hot) },
-        { name: '清仓销量', type: 'bar', stack: 'sales', barWidth: 14, data: rows.map((it) => it.clearance) },
+        {
+          name: '热销实际',
+          type: 'bar',
+          stack: 'sales',
+          barWidth: 14,
+          data: rows.map((it) => it.hot)
+        },
+        {
+          name: '清仓销量',
+          type: 'bar',
+          stack: 'sales',
+          barWidth: 14,
+          data: rows.map((it) => it.clearance)
+        },
         {
           name: '新款销量',
           type: 'bar',
@@ -1170,7 +1342,8 @@
       color: chartPalette,
       tooltip: {
         ...baseTooltip('item'),
-        formatter: (p: any) => `${p.marker}${p.name}<br/>净实销：<strong>${formatQuantity(p.value)}</strong> 件<br/>占比：${p.percent}%`
+        formatter: (p: any) =>
+          `${p.marker}${p.name}<br/>净实销：<strong>${formatQuantity(p.value)}</strong> 件<br/>占比：${p.percent}%`
       },
       legend: {
         orient: 'vertical',
@@ -1311,7 +1484,10 @@
         arr.reduce((acc, row) => acc + numberValue(row[key]), 0)
       const totalOrSum = (key: string) =>
         churukuTotal?.[key] === null || churukuTotal?.[key] === undefined
-          ? sumBy(churukuItems.filter((i) => i.xiaoshou_shuxing !== '总计'), key)
+          ? sumBy(
+              churukuItems.filter((i) => i.xiaoshou_shuxing !== '总计'),
+              key
+            )
           : numberValue(churukuTotal[key])
       const totalShixiao = totalOrSum('shifa_jian_shitui')
       const totalQimo = totalOrSum('qimo_shuliang')
@@ -1324,22 +1500,40 @@
 
       dashboardCards.value = [
         {
-          key: 'sales', title: '实发-实退总量', value: totalShixiao, suffix: '件',
-          helper: '统计周期内各销售属性净实发合计', badge: '净实销', kind: 'number'
+          key: 'sales',
+          title: '实发-实退总量',
+          value: totalShixiao,
+          suffix: '件',
+          helper: '统计周期内各销售属性净实发合计',
+          badge: '净实销',
+          kind: 'number'
         },
         {
-          key: 'stock', title: '期末库存', value: totalQimo, suffix: '件',
-          helper: '截至结束日期最近一天的库存快照', badge: '时点库存', kind: 'number'
+          key: 'stock',
+          title: '期末库存',
+          value: totalQimo,
+          suffix: '件',
+          helper: '截至结束日期最近一天的库存快照',
+          badge: '时点库存',
+          kind: 'number'
         },
         {
-          key: 'hot', title: '热销完成率', value: Number((resaoLv * 100).toFixed(1)), suffix: '%',
+          key: 'hot',
+          title: '热销完成率',
+          value: Number((resaoLv * 100).toFixed(1)),
+          suffix: '%',
           helper: `热销实际 ${formatQuantity(resaoShiji)} / 热销目标 ${formatQuantity(resaoMubiao)}`,
-          badge: '实际 / 目标', kind: 'rate'
+          badge: '实际 / 目标',
+          kind: 'rate'
         },
         {
-          key: 'main', title: '主推完成率', value: Number((zhutuiLv * 100).toFixed(1)), suffix: '%',
+          key: 'main',
+          title: '主推完成率',
+          value: Number((zhutuiLv * 100).toFixed(1)),
+          suffix: '%',
           helper: `主推实销 ${formatQuantity(zhutuiShixiao)} / 主推目标 ${formatQuantity(zhutuiMubiao)}`,
-          badge: '实销 / 目标', kind: 'rate'
+          badge: '实销 / 目标',
+          kind: 'rate'
         }
       ]
       dashboardLoaded.value = true
@@ -1394,7 +1588,7 @@
 <style lang="scss" scoped>
   .art-full-height {
     --pd-bg: #f4f6f9;
-    --pd-surface: #ffffff;
+    --pd-surface: #fff;
     --pd-surface-subtle: #f8fafc;
     --pd-text: #172033;
     --pd-muted: #64748b;
@@ -1403,6 +1597,7 @@
     --pd-primary: #4f46e5;
     --pd-primary-soft: #eef0ff;
     --pd-total: #f0f3ff;
+
     height: 100%;
     color: var(--pd-text);
     background: var(--pd-bg);
@@ -1492,6 +1687,7 @@
     &__mark {
       display: grid;
       flex-shrink: 0;
+      place-items: center;
       width: 34px;
       height: 34px;
       font-size: 12px;
@@ -1500,7 +1696,6 @@
       letter-spacing: 0.04em;
       background: var(--pd-primary);
       border-radius: 9px;
-      place-items: center;
     }
 
     strong,
@@ -1570,8 +1765,8 @@
   .main-content {
     display: flex;
     flex-direction: column;
-    height: 100%;
     min-width: 0;
+    height: 100%;
     padding: 0;
     overflow: hidden;
     background: var(--pd-bg);
@@ -1693,10 +1888,10 @@
     margin-top: 15px;
     font-size: 31px;
     font-weight: 650;
+    font-variant-numeric: tabular-nums;
     line-height: 1.15;
     color: var(--pd-text);
     letter-spacing: -0.03em;
-    font-variant-numeric: tabular-nums;
 
     > span:last-child:not(.art-count-to) {
       font-size: 12px;
@@ -1776,11 +1971,11 @@
     align-items: center;
     padding: 8px 11px;
     font-size: 11px;
+    font-variant-numeric: tabular-nums;
     color: var(--pd-muted);
     background: var(--pd-surface);
     border: 1px solid var(--pd-border);
     border-radius: 7px;
-    font-variant-numeric: tabular-nums;
   }
 
   .period-dot {
@@ -1931,6 +2126,7 @@
       --el-table-header-bg-color: var(--pd-surface-subtle);
       --el-table-row-hover-bg-color: var(--pd-surface-subtle);
       --el-table-tr-bg-color: var(--pd-surface);
+
       font-size: 12px;
       color: var(--pd-text);
       background: var(--pd-surface);
@@ -2062,7 +2258,7 @@
     border-top: 1px solid var(--pd-border);
   }
 
-  @media (max-width: 1200px) {
+  @media (width <= 1200px) {
     .metric-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -2076,14 +2272,14 @@
     }
   }
 
-  @media (max-width: 960px) {
+  @media (width <= 960px) {
     .chart-grid {
       grid-template-columns: minmax(0, 1fr);
     }
 
     .dashboard-header {
-      align-items: flex-start;
       flex-direction: column;
+      align-items: flex-start;
     }
 
     .filter-card {
@@ -2103,7 +2299,7 @@
     }
   }
 
-  @media (max-width: 768px) {
+  @media (width <= 768px) {
     .nav-aside {
       width: 196px !important;
     }
@@ -2118,14 +2314,14 @@
     }
 
     .page-header {
-      align-items: flex-start;
       flex-direction: column;
+      align-items: flex-start;
     }
 
     .filter-bar,
     .dashboard-filter {
-      width: 100%;
       flex-wrap: wrap;
+      width: 100%;
     }
 
     .chart-canvas {

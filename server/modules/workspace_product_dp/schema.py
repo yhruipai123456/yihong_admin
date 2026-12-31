@@ -448,3 +448,39 @@ class BaobiaoXkKxResult(BaseModel):
     model_config = ConfigDict()
 
     items: List[BaobiaoXkKxItem] = Field(default_factory=list, description="SKU 明细")
+
+
+class BaobiaoBySPUQuery(BaseModel):
+    """SPU 维度报表查询参数"""
+
+    model_config = ConfigDict()
+
+    start_date: date = Field(..., description="开始日期（含）")
+    end_date: date = Field(..., description="结束日期（含）")
+    qudao: Optional[str] = Field(
+        default=None, description="渠道（可选，如 天猫；不传则统计全部渠道）"
+    )
+
+
+class BaobiaoBySPUItem(BaseModel):
+    """SPU + 渠道维度的聚合行"""
+
+    model_config = ConfigDict()
+
+    spu: str = Field(..., description="SPU（款式编码）")
+    qudao: str = Field(..., description="渠道")
+    mubiao: int = Field(0, description="目标（起始月该 SPU 该渠道目标之和）")
+    xiaoshou_shuliang: int = Field(0, description="销售数量 = 实发 - 当期实退")
+    wanchenglv: float = Field(
+        0.0, description="完成率 = 销售数量 / 目标，目标为 0 时为 0"
+    )
+
+
+class BaobiaoBySPUResult(BaseModel):
+    """SPU 维度报表响应：各 SPU + 渠道明细行（无总计行）"""
+
+    model_config = ConfigDict()
+
+    items: List[BaobiaoBySPUItem] = Field(
+        default_factory=list, description="SPU + 渠道明细"
+    )

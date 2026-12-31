@@ -11,6 +11,7 @@ from annotation.auth import Auth, AuthController
 from annotation.log import Log, OperationType
 from core.common import BaseResponse, DeleteListParams
 from modules.workspace_product_dp.schema import (
+    BaobiaoBySPUQuery,
     BaobiaoXkKxQuery,
     BaobiaoXlChurukuQuery,
     BaobiaoXlQudaoMubiaoQuery,
@@ -24,6 +25,7 @@ from modules.workspace_product_dp.schema import (
     XsztfxParams,
 )
 from modules.workspace_product_dp.service import (
+    BaobiaoBySPUService,
     BaobiaoXkKxService,
     BaobiaoXlChurukuService,
     BaobiaoXlQudaoMubiaoService,
@@ -1105,6 +1107,35 @@ async def get_baobiao_xk_kx(
     query = BaobiaoXkKxQuery(start_date=start_date, end_date=end_date)
     try:
         data = await BaobiaoXkKxService.report(query)
+    except ValueError as exc:
+        return ResponseUtil.failure(msg=str(exc))
+    return ResponseUtil.success(data=data)
+
+
+# ==================== SPU 维度报表 ====================
+
+
+@workspaceProductDpAPI.get(
+    "/baobiao/by-spu",
+    response_class=JSONResponse,
+    response_model=BaseResponse,
+    summary="SPU 维度报表",
+    description="按 SPU + 渠道汇总目标与销售数量（实发-实退），目标取起始月。",
+)
+@Log(title="SPU 维度报表", operation_type=OperationType.SELECT)
+@Auth(permission_list=["product-dp:btn:list"])
+async def get_baobiao_by_spu(
+    request: Request,
+    start_date: date = Query(..., description="开始日期（含），如 2026-01-01"),
+    end_date: date = Query(..., description="结束日期（含），如 2026-01-31"),
+    qudao: Optional[str] = Query(
+        default=None, description="渠道（可选，如 天猫；不传则统计全部渠道）"
+    ),
+):
+    """日期格式 YYYY-MM-DD；结束日期不得早于开始日期。"""
+    query = BaobiaoBySPUQuery(start_date=start_date, end_date=end_date, qudao=qudao)
+    try:
+        data = await BaobiaoBySPUService.report(query)
     except ValueError as exc:
         return ResponseUtil.failure(msg=str(exc))
     return ResponseUtil.success(data=data)

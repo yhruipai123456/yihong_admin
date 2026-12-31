@@ -272,6 +272,107 @@ class BaobiaoXlXssxRepository:
         )
 
 
+class BaobiaoBySPU:
+    """按 SPU（款式编码）+ 渠道聚合报表数据访问层。"""
+
+    @classmethod
+    async def aggregate_by_spu(
+        cls, start_date, end_date, qudao: Optional[str] = None
+    ) -> List[dict]:
+        """按 (SPU, 渠道) 汇总目标与销售数量，输出 4 列。
+
+        1. 销售侧：区间内按 SPU + 渠道汇总销售数量（实发 - 当期实退）；
+        2. 目标侧：起始日期所在月按 SPU + 渠道汇总目标（mubiao）；
+        3. 以 (SPU, 渠道) 求并集，缺失按 0 补齐。
+        qudao 为空统计全部固定渠道；指定时仅统计该渠道（须在固定渠道内）。
+        """
+        qudao_order = BaobiaoXlQudaoMubiaoRepository.QUDAO_ORDER
+        if qudao:
+            qudao = qudao.strip()
+            if qudao not in qudao_order:
+                return []
+            sales_filter = "AND dianpu.qudao = %s"
+            mubiao_filter = "AND mubiao.qudao = %s"
+            qudao_params = [qudao]
+        else:
+            literals = BaobiaoXlQudaoMubiaoRepository._qudao_literals()
+            sales_filter = f"AND dianpu.qudao IN ({literals})"
+            mubiao_filter = f"AND mubiao.qudao IN ({literals})"
+            qudao_params = []
+        start = start_date.isoformat()
+        end = end_date.isoformat()
+
+        # 1. 销售侧：不区分销售属性，销售数量 = 实发 - 当期实退
+        sales_sql = f"""
+            SELECT
+                sp.kuanshi_bianma AS spu,
+                dianpu.qudao AS qudao,
+                SUM(COALESCE(fenxi.shifa_shuliang, 0)
+                    - COALESCE(fenxi.dangqi_shitui_shuliang, 0)) AS xiaoshou_shuliang
+            FROM product_dp_xsztfx AS fenxi
+            LEFT JOIN product_dp_shangpin AS sp
+                ON fenxi.shangpin_bianma = sp.shangpin_bianma
+            LEFT JOIN product_dp_dianpu AS dianpu
+                ON fenxi.dianpu = dianpu.dianpu_mingcheng
+            WHERE fenxi.riqi >= %s
+              AND fenxi.riqi <= %s
+              {sales_filter}
+            GROUP BY sp.kuanshi_bianma, dianpu.qudao
+        """
+
+        # 2. 目标侧：起始日期所在月的目标之和
+        mubiao_sql = f"""
+            SELECT
+                sp.kuanshi_bianma AS spu,
+                mubiao.qudao AS qudao,
+                SUM(COALESCE(mubiao.mubiao, 0)) AS mubiao
+            FROM product_dp_mubiao AS mubiao
+            LEFT JOIN product_dp_shangpin AS sp
+                ON mubiao.shangpin_bianma = sp.shangpin_bianma
+            WHERE mubiao.yuefen = %s
+              {mubiao_filter}
+            GROUP BY sp.kuanshi_bianma, mubiao.qudao
+        """
+
+        conn = Tortoise.get_connection("product_dp")
+        sales_rows = await conn.execute_query_dict(
+            sales_sql, [start, end] + qudao_params
+        )
+        mubiao_rows = await conn.execute_query_dict(
+            mubiao_sql, [start_date.month] + qudao_params
+        )
+
+        # 3. 合并两侧结果，按 (SPU, 渠道) 求并集
+        merged: Dict[Tuple[str, str], Dict[str, int]] = {}
+
+        def _key(row: dict) -> Tuple[str, str]:
+            return (row.get("spu") or "").strip(), (row.get("qudao") or "").strip()
+
+        for row in sales_rows + mubiao_rows:
+            spu, qudao = _key(row)
+            if not spu or not qudao:
+                continue
+            agg = merged.setdefault((spu, qudao), {"mubiao": 0, "xiaoshou_shuliang": 0})
+            agg["mubiao"] += int(row.get("mubiao") or 0)
+            agg["xiaoshou_shuliang"] += int(row.get("xiaoshou_shuliang") or 0)
+
+        qudao_rank = {
+            q: idx
+            for idx, q in enumerate(BaobiaoXlQudaoMubiaoRepository.QUDAO_ORDER)
+        }
+        items: List[dict] = [
+            {
+                "spu": spu,
+                "qudao": qudao,
+                "mubiao": agg["mubiao"],
+                "xiaoshou_shuliang": agg["xiaoshou_shuliang"],
+            }
+            for (spu, qudao), agg in merged.items()
+        ]
+        items.sort(key=lambda x: (x["spu"], qudao_rank.get(x["qudao"], 999)))
+        return items
+
+
 class BaobiaoXlQudaoMubiaoRepository:
     """渠道维度-热销目标报表数据访问层（4 条聚合查询）。"""
 

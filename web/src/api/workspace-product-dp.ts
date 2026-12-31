@@ -157,6 +157,26 @@ export interface BaobiaoXkKxParams {
   end_date: string
 }
 
+/** SPU 维度报表单行 */
+export interface BaobiaoBySPUItem {
+  spu: string
+  qudao: string
+  mubiao: number
+  xiaoshou_shuliang: number
+  wanchenglv: number
+}
+
+/** SPU 维度报表响应：各 SPU + 渠道明细行，无总计行 */
+export interface BaobiaoBySPUResult {
+  items: BaobiaoBySPUItem[]
+}
+
+export interface BaobiaoBySPUParams {
+  start_date: string
+  end_date: string
+  qudao?: string
+}
+
 export interface PageResult<T> {
   total: number
   page: number
@@ -210,9 +230,7 @@ export const fetchBaobiaoXlXssx = (params: BaobiaoXlXssxParams) =>
     params
   })
 
-export const fetchBaobiaoXlQudaoMubiao = (
-  params: BaobiaoXlQudaoMubiaoParams
-) =>
+export const fetchBaobiaoXlQudaoMubiao = (params: BaobiaoXlQudaoMubiaoParams) =>
   request.get<BaobiaoXlQudaoMubiaoResult>({
     url: '/api/workspace-product-dp/baobiao/xl-qudao-mubiao',
     params
@@ -227,6 +245,12 @@ export const fetchBaobiaoXlChuruku = (params: BaobiaoXlChurukuParams) =>
 export const fetchBaobiaoXkKx = (params: BaobiaoXkKxParams) =>
   request.get<BaobiaoXkKxResult>({
     url: '/api/workspace-product-dp/baobiao/xk-kx',
+    params
+  })
+
+export const fetchBaobiaoBySPU = (params: BaobiaoBySPUParams) =>
+  request.get<BaobiaoBySPUResult>({
+    url: '/api/workspace-product-dp/baobiao/by-spu',
     params
   })
 

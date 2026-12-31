@@ -10,6 +10,7 @@ from modules.workspace_product_dp.model import (
     ProductDpShangpin,
 )
 from modules.workspace_product_dp.repository import (
+    BaobiaoBySPU,
     BaobiaoXkKxRepository,
     BaobiaoXlChurukuRepository,
     BaobiaoXlQudaoMubiaoRepository,
@@ -23,6 +24,9 @@ from modules.workspace_product_dp.repository import (
     XsztfxRepository,
 )
 from modules.workspace_product_dp.schema import (
+    BaobiaoBySPUItem,
+    BaobiaoBySPUQuery,
+    BaobiaoBySPUResult,
     BaobiaoXkKxItem,
     BaobiaoXkKxQuery,
     BaobiaoXkKxResult,
@@ -678,3 +682,34 @@ class WorkspaceProductDpPermissionService:
                 await redis.delete(*route_keys)
 
         return changed
+
+
+class BaobiaoBySPUService:
+    """SPU 维度报表业务服务。"""
+
+    @classmethod
+    async def report(cls, query: BaobiaoBySPUQuery) -> BaobiaoBySPUResult:
+        if query.start_date > query.end_date:
+            raise ValueError("开始日期不能晚于结束日期")
+
+        rows = await BaobiaoBySPU.aggregate_by_spu(
+            query.start_date,
+            query.end_date,
+            query.qudao.strip() if query.qudao else None,
+        )
+        items: List[BaobiaoBySPUItem] = []
+        for row in rows:
+            mubiao = int(row.get("mubiao") or 0)
+            xiaoshou_shuliang = int(row.get("xiaoshou_shuliang") or 0)
+            items.append(
+                BaobiaoBySPUItem(
+                    spu=(row.get("spu") or "").strip(),
+                    qudao=(row.get("qudao") or "").strip(),
+                    mubiao=mubiao,
+                    xiaoshou_shuliang=xiaoshou_shuliang,
+                    wanchenglv=round(xiaoshou_shuliang / mubiao, 4)
+                    if mubiao
+                    else 0.0,
+                )
+            )
+        return BaobiaoBySPUResult(items=items)
